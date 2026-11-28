@@ -377,6 +377,36 @@ def test_user_filament_presets(studio_user):
 
 
 @needs_bambu
+def test_user_filament_preset_without_newer_settings(studio_user):
+    """A user preset with no parent, saved by an older Bambu Studio, lacks the filament settings added since. Next to
+    a Bambu filament its slot got "" for them and the slicer refused the project ("Invalid value ... ,1")."""
+    import json
+
+    from unofficial_bambu_mcp import presets, user_presets
+    from unofficial_bambu_mcp import server as s
+    path = user_presets.write_filament("Old PLA", "Generic PLA", {}, machine="Bambu Lab P1S 0.4 nozzle")["file"]
+    bambu = presets.flat("filament", "Bambu PLA Basic @BBL P1S 0.4 nozzle")
+    newer = [k for k in ("filament_idle_travel_cooling_enabled", "fins_extrude_safe_temp", "effect_plate_temp",
+                         "filament_pre_heating_enabled", "filament_retract_length_toolchange") if k in bambu]
+    d = json.load(open(path))
+    for k in newer:
+        d.pop(k, None)
+    json.dump(d, open(path, "w"))
+    presets.refresh()
+    s.new_project("old preset", "P1S", filaments=[{"preset": "Old PLA", "color": "#000000"},
+                                                  {"preset": "Bambu PLA Basic", "color": "#FFFFFF"}])
+    cfg = s.P().config()
+    assert newer and not [k for k, v in cfg.items() if isinstance(v, list) and len(v) == 2 and "" in v and set(v) != {""}]
+    generic = presets.flat("filament", "Generic PLA")
+    for k in newer:
+        want = generic.get(k, ["nil"] if k.startswith("filament_retract") else None)
+        assert cfg[k][0] == (want[0] if isinstance(want, list) else want), k
+    s.add_shape("box", width=20, depth=20, height=3, name="a", filament=1)
+    s.add_shape("box", width=20, depth=20, height=3, name="b", filament=2)
+    assert s.slice_project(1)["plates"][0]["minutes"] > 0
+
+
+@needs_bambu
 def test_pressure_advance_is_a_filament_setting_and_is_saved(studio_user):
     """Bambu's profiles never write pressure_advance: it used to be dropped (kind None) and 'saved' as nothing."""
     import json

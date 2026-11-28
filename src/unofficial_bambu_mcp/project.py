@@ -312,8 +312,8 @@ class Project:
         for k in fkeys:
             vals = []
             for f in fl:
-                v = f.get(k, cfg.get(k, [""]))
-                vals.append(v[0] if isinstance(v, list) and v else v)
+                v = f[k] if k in f else cfg[k] if k in cfg else presets.filament_fallback(k, f, self.machine)
+                vals.append(v[0] if isinstance(v, list) and v else "" if v is None else v)
             cfg[k] = vals
         for k, v in self.overrides.items():          # slots added or removed since a filament setting was changed:
             if k in fkeys and isinstance(v, list) and len(v) != len(fl):

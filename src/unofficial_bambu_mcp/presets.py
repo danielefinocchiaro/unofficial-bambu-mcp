@@ -109,6 +109,7 @@ def refresh():
     flat.cache_clear()
     _fid_index.cache_clear()
     _color_table.cache_clear()
+    _generic_filament.cache_clear()
 
 
 @lru_cache(maxsize=4096)
@@ -262,6 +263,31 @@ def _model_id(printer_model):
 def _compatible(fl, machine):
     cp = fl.get("compatible_printers") or []
     return not cp or machine in cp
+
+
+@lru_cache(maxsize=64)
+def _generic_filament(material, machine):
+    try:
+        return flat("filament", filament_for("Generic " + material, machine)) if material else {}
+    except PresetError:
+        return {}
+
+
+def filament_fallback(key, settings, machine):
+    """The value of a filament setting that a slot's preset does not have: a user preset with no parent, saved by
+    an older Bambu Studio, lacks the settings added since, and Bambu Studio fills them with defaults. Here: the
+    Generic filament of the same material on that printer (a PLA of another brand prints like Generic PLA); else the
+    base of every Bambu filament (fdm_filament_common); else 'nil' for a filament's own copy of a printer setting,
+    which then follows the printer, as in Bambu Studio. None if none of them has it."""
+    generic = _generic_filament((settings.get("filament_type") or [""])[0], machine)
+    if key in generic:
+        return generic[key]
+    common = flat("filament", "fdm_filament_common") if exists("filament", "fdm_filament_common") else {}
+    if key in common:
+        return common[key]
+    if key.startswith("filament_") and kind_of(key[len("filament_"):]) == "machine":
+        return ["nil"]
+    return None
 
 
 def filament_for(name, machine):
