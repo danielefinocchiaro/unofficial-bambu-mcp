@@ -359,9 +359,11 @@ def _color_table():
 
 def color_of(filament_id, colors, language="en"):
     """(product color code, color name) of a Bambu filament in these colors (hex, alpha ignored), or (None, None)."""
-    want = sorted(c[:7].upper() for c in colors if c)
+    def rgb(c):
+        return c.strip().lstrip("#")[:6].upper()
+    want = sorted(rgb(c) for c in colors if c)
     for r in _color_table():
-        if r["fila_id"] == filament_id and sorted(c[:7].upper() for c in r["fila_color"]) == want:
+        if r["fila_id"] == filament_id and sorted(rgb(c) for c in r["fila_color"]) == want:
             names = r.get("fila_color_name") or {}
             return r.get("fila_color_code"), names.get(language) or names.get("en")
     return None, None

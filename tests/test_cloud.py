@@ -24,6 +24,9 @@ SPOOLS = [
      "filamentId": "GFA00", "color": "#123456FF", "colors": ["#123456FF"], "netWeight": 0, "totalNetWeight": 1000,
      "note": None, "status": 0, "inPrinter": False, "amsId": None, "slotId": "", "depleted": True,
      "displayName": "the blue one"},
+    {"id": 10, "createType": "ams", "filamentVendor": "Bambu Lab", "filamentType": "PLA", "filamentName": "PLA Basic",
+     "filamentId": "GFA00", "color": "00AE42FF", "colors": ["00AE42FF"], "netWeight": 930, "totalNetWeight": 1000,
+     "colorType": 0},                                                   # just added by the AMS: no '#'
 ]
 
 
@@ -95,7 +98,7 @@ def test_login_with_emailed_code_and_read_spools(fake_cloud):
 
     inv = s.filament_inventory()
     assert fake_cloud.seen[-1][2]["Authorization"] == f"Bearer {TOKEN}"
-    assert inv["count"] == 3 and inv["grams_left_by_material"] == {"PLA": 640, "TPU": 1000} and "warning" not in inv
+    assert inv["count"] == 4 and inv["grams_left_by_material"] == {"PLA": 1570, "TPU": 1000} and "warning" not in inv
     by_id = {sp["id"]: sp for sp in inv["spools"]}
     assert by_id[7]["color"] == "#FFFFFF" and by_id[7]["grams_left"] == 640 and by_id[7]["grams_full"] == 1000
     assert by_id[8]["color"] == "#77167E" and by_id[8]["note"] == "shelf 2" and by_id[8]["added"] == "manual"
@@ -103,10 +106,10 @@ def test_login_with_emailed_code_and_read_spools(fake_cloud):
     assert by_id[7]["loaded"] == {"printer": "My P1S", "ams": 2, "tray": 3, "slot": 7} and "used_up" not in by_id[7]
     assert by_id[9]["used_up"] and by_id[9]["label"] == "the blue one" and "loaded" not in by_id[9]
     assert "loaded" not in by_id[8] and "label" not in by_id[8]
-    assert [sp["material"] for sp in inv["spools"]] == ["PLA", "PLA", "TPU"]
+    assert by_id[10]["color"] == "#00AE42" and [sp["material"] for sp in inv["spools"]] == ["PLA", "PLA", "PLA", "TPU"]
 
-    fake_cloud.total = 5
-    assert s.filament_inventory()["warning"] == "Bambu Lab gave 3 of the 5 spools it counts"
+    fake_cloud.total = 6
+    assert s.filament_inventory()["warning"] == "Bambu Lab gave 4 of the 6 spools it counts"
     fake_cloud.accept = "another token"                                           # revoked by Bambu Lab
     with pytest.raises(ToolError, match="no longer accepts"):
         s.filament_inventory()
@@ -116,7 +119,7 @@ def test_login_with_emailed_code_and_read_spools(fake_cloud):
 
 def test_token_from_the_environment(fake_cloud, monkeypatch):
     monkeypatch.setenv("BAMBU_CLOUD_TOKEN", TOKEN)
-    assert s.filament_inventory()["count"] == 3
+    assert s.filament_inventory()["count"] == 4
     monkeypatch.setenv("BAMBU_CLOUD_REGION", "moon")
     with pytest.raises(ToolError, match="region must be one of"):
         s.filament_inventory()
@@ -127,5 +130,7 @@ def test_bambu_colors_get_name_and_product_code(fake_cloud, monkeypatch):
     monkeypatch.setenv("BAMBU_CLOUD_TOKEN", TOKEN)
     white = next(sp for sp in s.filament_inventory()["spools"] if sp["id"] == 7)
     assert (white["product_code"], white["color_name"]) == presets.color_of("GFA00", ["#FFFFFF"]) != (None, None)
+    green = next(sp for sp in s.filament_inventory()["spools"] if sp["id"] == 10)
+    assert green["color_name"] == presets.color_of("GFA00", ["#00AE42"])[1] is not None
     white_it = next(sp for sp in s.filament_inventory(language="it")["spools"] if sp["id"] == 7)
     assert white_it["color_name"] == presets.color_of("GFA00", ["#FFFFFF"], "it")[1]

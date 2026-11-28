@@ -212,6 +212,16 @@ def cloud_logout() -> dict:
     return {"logged_out": cloud.logout()}
 
 
+def _spool_hex(c):
+    """'#RRGGBB' from the API's '#RRGGBBAA' or '#RRGGBB'; spools the AMS has just added come without the '#'."""
+    c = c.strip().lstrip("#") if isinstance(c, str) else ""
+    try:
+        int(c[:6], 16)
+    except ValueError:
+        return None
+    return "#" + c[:6].upper() if len(c) >= 6 else None
+
+
 def _spool_place(h):
     """Where a spool of the Filament Manager is loaded, numbered as printer_status numbers AMS trays."""
     place = {"printer": h.get("deviceName") or None}
@@ -235,7 +245,7 @@ def filament_inventory(language: str = "en") -> dict:
     hits, total = cloud.spools()
     out, left = [], {}
     for h in hits:
-        colors = [c[:7].upper() for c in (h.get("colors") or [h.get("color")]) if isinstance(c, str) and c]
+        colors = [c for c in map(_spool_hex, h.get("colors") or [h.get("color")]) if c]
         product_code, color_name = presets.color_of(h.get("filamentId"), colors, language)
         spool = {"id": h.get("id"), "brand": h.get("filamentVendor") or None, "material": h.get("filamentType") or None,
                  "name": h.get("filamentName") or None, "color": colors[0] if colors else None,
