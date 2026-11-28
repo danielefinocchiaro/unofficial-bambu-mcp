@@ -9,6 +9,10 @@ Fixed
 - `bambu_status` gives no Bambu Studio version when `BAMBU_STUDIO_EXE` points to a missing program.
 - `open_project` no longer drops silently the values a file holds without marking them as changed (files written by
   scripts, e.g. custom fan speeds): like Bambu Studio it follows the presets, and a warning now names them.
+- A user filament preset with no parent, saved by an older Bambu Studio, lacks the settings added since (14 with
+  Bambu Studio 2.9). Next to a Bambu filament its slot got empty values for them: the slicer refused the project
+  ("Invalid value ... ,1") or, with that slot last, sliced it with values missing. They now come from the Generic
+  filament of the same material, else from Bambu's base of every filament, else follow the printer ('nil').
 
 Added
 - `open_project(keep_file_values=True)`: keeps those values, filament and process ones, and saving then marks them.
