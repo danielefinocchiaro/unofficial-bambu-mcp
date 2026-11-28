@@ -108,6 +108,7 @@ def refresh():
     raw.cache_clear()
     flat.cache_clear()
     _fid_index.cache_clear()
+    _color_table.cache_clear()
 
 
 @lru_cache(maxsize=4096)
@@ -338,6 +339,32 @@ def filament_colors(preset):
         if out:
             break
     return out
+
+
+@lru_cache(maxsize=1)
+def _color_table():
+    """Entries of Bambu Studio's color table (fila_id, fila_color, fila_color_code, fila_color_name), newest first."""
+    for root in studio.profile_roots():
+        p = os.path.join(root, "filament", "filaments_color_codes.json")
+        try:
+            with open(p, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        rows = data.get("data") if isinstance(data, dict) else data
+        if isinstance(rows, list):
+            return [r for r in rows if isinstance(r, dict) and r.get("fila_id") and r.get("fila_color")]
+    return []
+
+
+def color_of(filament_id, colors, language="en"):
+    """(product color code, color name) of a Bambu filament in these colors (hex, alpha ignored), or (None, None)."""
+    want = sorted(c[:7].upper() for c in colors if c)
+    for r in _color_table():
+        if r["fila_id"] == filament_id and sorted(c[:7].upper() for c in r["fila_color"]) == want:
+            names = r.get("fila_color_name") or {}
+            return r.get("fila_color_code"), names.get(language) or names.get("en")
+    return None, None
 
 
 @lru_cache(maxsize=1)

@@ -18,6 +18,7 @@ from . import (
     brim,
     calibration,
     camera,
+    cloud,
     cutting,
     geometry,
     lan,
@@ -188,6 +189,77 @@ def search_presets(kind: str, query: str = "", printer: str = "", limit: int = 3
 def filament_colors(preset: str) -> list:
     """Official colors (name, hex) of a Bambu filament line, e.g. 'Bambu PLA Basic @BBL X1C'."""
     return presets.filament_colors(preset)
+
+
+# ---------------------------------------------------------------- Bambu Lab account
+@tool()
+def cloud_login(email: str, code: str = "", region: str = "global") -> dict:
+    """Log in to the user's Bambu Lab account, for filament_inventory. Without code, Bambu Lab emails a login code
+    to that address: ask the user for it, then call again with code. No password is used. The token is kept in
+    ~/.config/unofficial-bambu-mcp/cloud.json, readable by the user only, and is never shown. region: global | china."""
+    email = email.strip()
+    if not code.strip():
+        cloud.request_code(email, region)
+        return {"code_sent_to": email, "next": "ask the user for the code in that email, then cloud_login(email, code)"}
+    expires = cloud.login(email, code.strip(), region)
+    return {"logged_in": True, "region": region,
+            "expires": time.strftime("%Y-%m-%d", time.localtime(expires)) if expires else None}
+
+
+@tool()
+def cloud_logout() -> dict:
+    """Forget the Bambu Lab login kept by cloud_login."""
+    return {"logged_out": cloud.logout()}
+
+
+def _spool_place(h):
+    """Where a spool of the Filament Manager is loaded, numbered as printer_status numbers AMS trays."""
+    place = {"printer": h.get("deviceName") or None}
+    try:
+        ams, tray = int(h.get("amsId")), int(h.get("slotId"))
+    except (TypeError, ValueError):
+        return place
+    place.update(ams=ams + 1, tray=tray + 1)
+    if ams < 128:                                                 # ids from 128 are single-slot AMS HT units
+        place["slot"] = ams * 4 + tray + 1
+    return place
+
+
+@tool()
+def filament_inventory(language: str = "en") -> dict:
+    """Every spool in the Filament Manager of the user's Bambu Lab account (the list Bambu Studio 2.9+ and Bambu
+    Handy show), not only the ones in the AMS: brand, material, name, color (hex; for Bambu filaments also the color's
+    name in `language`, e.g. 'it', and its product code), grams left and grams when full, the user's label, whether
+    it is used up and, if loaded, the printer and AMS slot. Read only: nothing in the account changes.
+    Needs cloud_login once."""
+    hits, total = cloud.spools()
+    out, left = [], {}
+    for h in hits:
+        colors = [c[:7].upper() for c in (h.get("colors") or [h.get("color")]) if isinstance(c, str) and c]
+        product_code, color_name = presets.color_of(h.get("filamentId"), colors, language)
+        spool = {"id": h.get("id"), "brand": h.get("filamentVendor") or None, "material": h.get("filamentType") or None,
+                 "name": h.get("filamentName") or None, "color": colors[0] if colors else None,
+                 "color_name": color_name, "product_code": product_code,
+                 "grams_left": h.get("netWeight"), "grams_full": h.get("totalNetWeight"),
+                 "added": h.get("createType") or None}
+        if len(colors) > 1:
+            spool["colors"] = colors
+        if h.get("displayName"):
+            spool["label"] = h["displayName"]
+        if h.get("note"):
+            spool["note"] = h["note"]
+        if h.get("depleted"):
+            spool["used_up"] = True
+        if h.get("inPrinter"):
+            spool["loaded"] = _spool_place(h)
+        out.append(spool)
+        if spool["material"] and isinstance(spool["grams_left"], (int, float)):
+            left[spool["material"]] = left.get(spool["material"], 0) + spool["grams_left"]
+    out.sort(key=lambda s: tuple(str(s[k] or "") for k in ("material", "brand", "name", "color")))
+    res = {"count": len(out), "grams_left_by_material": dict(sorted(left.items())), "spools": out}
+    if isinstance(total, int) and total > len(out):
+        res["warning"] = f"Bambu Lab gave {len(out)} of the {total} spools it counts"
+    return res
 
 
 # ---------------------------------------------------------------- project

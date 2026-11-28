@@ -12,6 +12,12 @@ Fixed
 
 Added
 - `open_project(keep_file_values=True)`: keeps those values, filament and process ones, and saving then marks them.
+- `filament_inventory`: every spool in the Filament Manager of the user's Bambu Lab account (Bambu Studio 2.9 and
+  Bambu Handy keep it in the cloud only), with brand, material, color, the color's name and product code for Bambu
+  filaments (from Bambu Studio's color table, in any of its languages), grams left and when full, the user's label,
+  whether it is used up and where it is loaded (printer, AMS slot). Read only.
+- `cloud_login` / `cloud_logout`: log in to the Bambu Lab account with a code sent by email, no password; the token
+  is kept in `~/.config/unofficial-bambu-mcp/cloud.json`, readable by the user only, and never shown.
 
 ## 0.3.0 (2026-10-28), first public release
 

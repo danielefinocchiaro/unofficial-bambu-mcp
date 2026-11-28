@@ -1,6 +1,6 @@
 # Tools
 
-87 tools, generated from the server code by `scripts/gen_tools_doc.py`.
+90 tools, generated from the server code by `scripts/gen_tools_doc.py`.
 
 ## `bambu_status`
 
@@ -29,6 +29,34 @@ Official colors (name, hex) of a Bambu filament line, e.g. 'Bambu PLA Basic @BBL
 | Parameter | Type | Default |
 |---|---|---|
 | `preset` | string | required |
+
+## `cloud_login`
+
+Log in to the user's Bambu Lab account, for filament_inventory. Without code, Bambu Lab emails a login code
+to that address: ask the user for it, then call again with code. No password is used. The token is kept in
+~/.config/unofficial-bambu-mcp/cloud.json, readable by the user only, and is never shown. region: global | china.
+
+| Parameter | Type | Default |
+|---|---|---|
+| `email` | string | required |
+| `code` | string | `''` |
+| `region` | string | `'global'` |
+
+## `cloud_logout`
+
+Forget the Bambu Lab login kept by cloud_login.
+
+## `filament_inventory`
+
+Every spool in the Filament Manager of the user's Bambu Lab account (the list Bambu Studio 2.9+ and Bambu
+Handy show), not only the ones in the AMS: brand, material, name, color (hex; for Bambu filaments also the color's
+name in `language`, e.g. 'it', and its product code), grams left and grams when full, the user's label, whether
+it is used up and, if loaded, the printer and AMS slot. Read only: nothing in the account changes.
+Needs cloud_login once.
+
+| Parameter | Type | Default |
+|---|---|---|
+| `language` | string | `'en'` |
 
 ## `new_project`
 

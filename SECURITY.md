@@ -15,7 +15,15 @@ Here is everything it touches.
 - **The LAN access code** is read from Bambu Studio's `BambuStudio.conf` (or `BAMBU_PRINTER_ACCESS_CODE`) at the
   moment of the connection. It is never returned to the assistant, logged or written anywhere.
 - **The only cache** is `~/.config/unofficial-bambu-mcp/printers.json`: serial number → IP address, so the printer
-  is found faster next time.
+  is found faster next time. (The Bambu Lab login, if you make one, is kept apart: see below.)
+
+## Your Bambu Lab account
+
+- **Used only if you log in.** `cloud_login` asks Bambu Lab to email you a login code, then logs in with it: no
+  password is asked or stored. `filament_inventory` then reads the spools of your Filament Manager. Nothing in the
+  account is changed.
+- **The token** is written to `~/.config/unofficial-bambu-mcp/cloud.json`, readable by your user only, and is never
+  returned to the assistant or logged. `cloud_logout` deletes it. `BAMBU_CLOUD_TOKEN` can be used instead of the file.
 
 ## Your files
 
@@ -27,8 +35,8 @@ Here is everything it touches.
 
 ## The network
 
-Nothing leaves your local network. The server has no telemetry and makes no request to Bambu Lab's cloud or to
-any other service.
+The server has no telemetry. It makes no request outside your local network, except to Bambu Lab's API
+(`api.bambulab.com`, or `api.bambulab.cn`) when you use `cloud_login` or `filament_inventory`.
 
 ## Reporting a vulnerability
 
