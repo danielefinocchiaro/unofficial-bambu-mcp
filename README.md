@@ -34,7 +34,7 @@ are written for the demo ([scripts/make_demo.py](scripts/make_demo.py)).</sub>
 |---|---|
 | Projects | Create a project, or **open any .3mf** saved by Bambu Studio (2.x and older 1.6/1.7 files) or downloaded from MakerWorld / Printables: painted colors, modifiers, per-object settings, instances and plates are kept. Save without ever overwriting. |
 | Printers | All 14 Bambu Lab printers of Bambu Studio 2.8, tested end to end (project, arrange, slice, print file): A1 mini, A1, A2L, P1P, P1S, P2S, X1, X1 Carbon, X1E, H2S and the **two-nozzle H2D, H2D Pro, H2C and X2D** (filaments go to a nozzle automatically, as Bambu Studio does). **Switch printer** and objects are re-arranged for the new bed. New projects use the build plate you picked in Bambu Studio for that printer. |
-| Filaments | AMS slots with preset and color, your own user presets included. `use_ams_filaments` takes what is loaded in the AMS right now. |
+| Filaments | AMS slots with preset and color, your own user presets included. `use_ams_filaments` takes what is loaded in the AMS right now. `filament_inventory`: **every spool in your Bambu Lab account's Filament Manager**, not only the ones in the AMS: brand, material, color with its name and product code, grams left (read only, after logging in once with a code Bambu Lab emails you: `cloud_login`, no password). |
 | Plates & objects | Import STL, OBJ, 3MF; boxes, cylinders, cones, spheres and **text** (with a base in another color). Move, rotate, scale, **mirror**, **lay flat**, **auto orient** (least support, enough on the bed), duplicate, **fill the plate with copies**, **split** into objects or parts, **merge** objects into one, **mesh boolean** (holes, unions, intersections) with painted colors kept, filament per object or part, per-object settings, closed-solid check. Object ids stay the same while you work. |
 | Arranging | `arrange` by the real outline seen from above, brim and brim ears included, so shapes nest (Bambu Studio's own arrange uses convex hulls). Gap, rotation steps, one material per plate, calibration corner, align to Y, prime tower corner kept free; one plate, chosen objects or all; "put them in N plates" evenly or as few as possible, and if they do not fit nothing moves and it says what is left over. |
 | Cutting | `cut_object` on any plane, with **connectors** like Bambu Studio's Cut tool: a **plug** (peg and hole with clearance), **dowels** (holes in both pieces and separate pins) or a **dovetail**; round, square or hexagonal, straight or tapered, placed automatically or where you say, made shallower where a piece is thin. The pieces are laid out to print: the peg always points up. |
@@ -58,7 +58,7 @@ are written for the demo ([scripts/make_demo.py](scripts/make_demo.py)).</sub>
 | Printer status | `printer_status` (read only, local network): state, progress, temperatures, AMS trays with humidity, skipped objects, and warnings (unknown spool being fed, sport speed on a long print, a reading that looks old). |
 | Camera & SD card | `printer_camera`: a picture of the plate right now, so the assistant sees how the print is going. `printer_files` / `download_printer_file`: timelapses (with their last frame) and past print files. `delete_printer_files`: free space on the SD card, only after you confirm the exact list. Works in cloud mode. |
 
-All 87 tools with their parameters: [docs/TOOLS.md](docs/TOOLS.md).
+All 90 tools with their parameters: [docs/TOOLS.md](docs/TOOLS.md).
 
 ## Tested on
 
@@ -156,6 +156,7 @@ Then ask: *"What version of Bambu Studio do I have, and which printers can you u
 | `BAMBU_STUDIO_RESOURCES` | auto-detected | Bambu Studio resources folder (with `profiles/`), for unusual Linux installs |
 | `UBMCP_PRESET_BACKUPS` | `~/.config/unofficial-bambu-mcp/preset-backups` | Where a copy of a user preset goes before it is changed, renamed or deleted |
 | `BAMBU_PRINTER_SERIAL`, `BAMBU_PRINTER_ACCESS_CODE`, `BAMBU_PRINTER_IP` | from Bambu Studio | Printer for `printer_status`, if you do not want it read from Bambu Studio |
+| `BAMBU_CLOUD_TOKEN`, `BAMBU_CLOUD_REGION` | from `cloud_login` | Bambu Lab account token for `filament_inventory`, and its region (`global` or `china`) |
 
 ## How it works
 
@@ -170,7 +171,8 @@ flattened the way the app does. Details in [docs/how-it-works.md](docs/how-it-wo
 - **Light.** numpy, shapely, manifold3d, fonttools and Pillow. No Bambu profile is shipped with this repository:
   presets come from your installation (the server only carries default values for settings that presets leave out).
 - **Your printer, your call.** The LAN access code is read from Bambu Studio when needed and never copied
-  anywhere. See [SECURITY.md](SECURITY.md).
+  anywhere. The Bambu Lab account is used only if you log in with `cloud_login`, to read your spools: the token stays
+  in a file only you can read and is never shown. See [SECURITY.md](SECURITY.md).
 
 ## Guides
 
@@ -188,6 +190,8 @@ flattened the way the app does. Details in [docs/how-it-works.md](docs/how-it-wo
 - First-layer tests do not keep painted colors.
 - Bambu Studio re-slices a project when it opens it; to see a plate sliced and ready to print in the app, use
   `send_to_printer`.
+- `filament_inventory` reads Bambu Lab's cloud API, which Bambu Lab does not document, so it can change; accounts
+  with two-factor authentication cannot log in yet.
 
 ## Roadmap
 
