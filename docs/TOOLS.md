@@ -50,8 +50,9 @@ Forget the Bambu Lab login kept by cloud_login.
 
 Every spool in the Filament Manager of the user's Bambu Lab account (the list Bambu Studio 2.9+ and Bambu
 Handy show), not only the ones in the AMS: brand, material, name, color (hex; for Bambu filaments also the color's
-name in `language`, e.g. 'it', and its product code), grams left and grams when full. Read only: nothing in the
-account changes. Needs cloud_login once.
+name in `language`, e.g. 'it', and its product code), grams left and grams when full, the user's label, whether
+it is used up and, if loaded, the printer and AMS slot. Read only: nothing in the account changes.
+Needs cloud_login once.
 
 | Parameter | Type | Default |
 |---|---|---|

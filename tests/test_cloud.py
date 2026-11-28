@@ -15,13 +15,15 @@ TOKEN = "token-for-tests"
 SPOOLS = [
     {"id": 7, "createType": "ams", "filamentVendor": "Bambu Lab", "filamentType": "PLA", "filamentName": "PLA Basic",
      "filamentId": "GFA00", "color": "#FFFFFFFF", "colors": ["#FFFFFFFF"], "netWeight": 640, "totalNetWeight": 1000,
-     "note": "", "status": 0},
+     "note": "", "status": 0, "inPrinter": True, "deviceName": "My P1S", "amsId": 1, "slotId": "2", "depleted": False,
+     "displayName": None},
     {"id": 8, "createType": "manual", "filamentVendor": "Generic", "filamentType": "TPU", "filamentName": "TPU",
      "filamentId": "GFU99", "color": "#77167E", "colors": None, "netWeight": 1000, "totalNetWeight": 1000,
      "note": "shelf 2", "status": 0},
     {"id": 9, "createType": "ams", "filamentVendor": "Bambu Lab", "filamentType": "PLA", "filamentName": "PLA Basic",
      "filamentId": "GFA00", "color": "#123456FF", "colors": ["#123456FF"], "netWeight": 0, "totalNetWeight": 1000,
-     "note": None, "status": 0},
+     "note": None, "status": 0, "inPrinter": False, "amsId": None, "slotId": "", "depleted": True,
+     "displayName": "the blue one"},
 ]
 
 
@@ -98,6 +100,9 @@ def test_login_with_emailed_code_and_read_spools(fake_cloud):
     assert by_id[7]["color"] == "#FFFFFF" and by_id[7]["grams_left"] == 640 and by_id[7]["grams_full"] == 1000
     assert by_id[8]["color"] == "#77167E" and by_id[8]["note"] == "shelf 2" and by_id[8]["added"] == "manual"
     assert by_id[9]["grams_left"] == 0 and by_id[9]["color_name"] is None and "note" not in by_id[9]
+    assert by_id[7]["loaded"] == {"printer": "My P1S", "ams": 2, "tray": 3, "slot": 7} and "used_up" not in by_id[7]
+    assert by_id[9]["used_up"] and by_id[9]["label"] == "the blue one" and "loaded" not in by_id[9]
+    assert "loaded" not in by_id[8] and "label" not in by_id[8]
     assert [sp["material"] for sp in inv["spools"]] == ["PLA", "PLA", "TPU"]
 
     fake_cloud.total = 5

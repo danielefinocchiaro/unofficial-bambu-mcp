@@ -212,12 +212,26 @@ def cloud_logout() -> dict:
     return {"logged_out": cloud.logout()}
 
 
+def _spool_place(h):
+    """Where a spool of the Filament Manager is loaded, numbered as printer_status numbers AMS trays."""
+    place = {"printer": h.get("deviceName") or None}
+    try:
+        ams, tray = int(h.get("amsId")), int(h.get("slotId"))
+    except (TypeError, ValueError):
+        return place
+    place.update(ams=ams + 1, tray=tray + 1)
+    if ams < 128:                                                 # ids from 128 are single-slot AMS HT units
+        place["slot"] = ams * 4 + tray + 1
+    return place
+
+
 @tool()
 def filament_inventory(language: str = "en") -> dict:
     """Every spool in the Filament Manager of the user's Bambu Lab account (the list Bambu Studio 2.9+ and Bambu
     Handy show), not only the ones in the AMS: brand, material, name, color (hex; for Bambu filaments also the color's
-    name in `language`, e.g. 'it', and its product code), grams left and grams when full. Read only: nothing in the
-    account changes. Needs cloud_login once."""
+    name in `language`, e.g. 'it', and its product code), grams left and grams when full, the user's label, whether
+    it is used up and, if loaded, the printer and AMS slot. Read only: nothing in the account changes.
+    Needs cloud_login once."""
     hits, total = cloud.spools()
     out, left = [], {}
     for h in hits:
@@ -230,8 +244,14 @@ def filament_inventory(language: str = "en") -> dict:
                  "added": h.get("createType") or None}
         if len(colors) > 1:
             spool["colors"] = colors
+        if h.get("displayName"):
+            spool["label"] = h["displayName"]
         if h.get("note"):
             spool["note"] = h["note"]
+        if h.get("depleted"):
+            spool["used_up"] = True
+        if h.get("inPrinter"):
+            spool["loaded"] = _spool_place(h)
         out.append(spool)
         if spool["material"] and isinstance(spool["grams_left"], (int, float)):
             left[spool["material"]] = left.get(spool["material"], 0) + spool["grams_left"]
