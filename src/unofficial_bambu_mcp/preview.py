@@ -71,6 +71,9 @@ def _rasterize(px, z, rgb, W, H, budget=2_000_000, depth=False):
         pix = (ys * W + xs)[inside]
         d = (Dz[t] * cx + Ez[t] * cy + Fz[t])[inside]
         t = t[inside]
+        if not len(pix):                                # no pixel center in any triangle of this batch
+            i = j
+            continue
         order = np.lexsort((d, pix))                    # by pixel, then depth: the last of each pixel is nearest
         pix, d, t = pix[order], d[order], t[order]
         last = np.r_[pix[1:] != pix[:-1], True]

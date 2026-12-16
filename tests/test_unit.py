@@ -62,6 +62,17 @@ def test_rasterize_nearest_wins():
         assert tuple(colors[10 * 100 + 10]) == (0, 0, 255) and not covered[99 * 100 + 99]
 
 
+def test_rasterize_batch_without_pixel_center():
+    # a batch of triangles too thin to cover any pixel center must not raise (zoom=True hit this)
+    px = np.array([[[10.1, 10.1], [10.3, 10.1], [10.1, 10.3]]])
+    z = np.zeros((1, 3))
+    rgb = np.array([[200, 200, 200]], np.uint8)
+    covered, colors, zbuf = preview._rasterize(px, z, rgb, 64, 64, depth=True)
+    assert not covered.any()
+    assert (colors == 0).all()
+    assert np.isneginf(zbuf).all()
+
+
 def test_occlusion_darkens_engraving_floor():
     # a face at depth 5 with a 1 mm deep pit in the middle: the pit is darker, the open face and background are not
     D = np.full((60, 60), -np.inf)
