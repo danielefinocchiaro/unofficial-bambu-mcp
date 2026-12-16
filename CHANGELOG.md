@@ -3,6 +3,8 @@
 ## Unreleased
 
 Fixed
+- `preview_plate(zoom=True)` no longer fails with an `IndexError` when a batch of triangles covers no pixel
+  center; that batch is skipped.
 - A filament setting changed before a slot was added (`set_filament` with a new slot, `use_ams_filaments`) now
   gets a value for the new slot, its preset's, so `set_setting(slot=3)` works and the saved file has one value
   per filament; it loses the value of a slot that goes.
