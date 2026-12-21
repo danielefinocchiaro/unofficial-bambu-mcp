@@ -533,6 +533,55 @@ def test_presets_deleted_in_bambu_studio_while_running(studio_user):
     assert s.get_project()["filaments"][0]["preset"].startswith("Bambu PLA Basic")
 
 
+def test_user_presets_in_the_base_folder(studio_user):
+    """Bambu Studio's Create Filament saves the new filament in user/<id>/filament/base/, and the presets saved from
+    it in filament/. Both are found, and a change in base/ is seen while the server runs."""
+    import json
+    import os
+
+    from unofficial_bambu_mcp import presets
+    folder = studio_user / "studio" / "user" / "123" / "filament"
+    (folder / "base").mkdir()
+    base = "Brand PLA @Bambu Lab A1 0.4 nozzle"
+    (folder / "base" / f"{base}.json").write_text(json.dumps(
+        {"name": base, "from": "User", "inherits": "", "filament_id": "P1234567", "filament_type": ["PLA"]}))
+    (folder / "Brand PLA Tuned.json").write_text(json.dumps(
+        {"name": "Brand PLA Tuned", "from": "User", "inherits": base, "filament_flow_ratio": ["0.95"]}))
+    presets.refresh()
+    assert presets.source("filament", base) == "user"
+    assert presets.path_of("filament", base) == str(folder / "base" / f"{base}.json")
+    assert presets.raw("filament", "Brand PLA Tuned")["inherits"] == base
+    before = presets._user_files()
+    os.utime(folder / "base" / f"{base}.json", ns=(1, 1))
+    assert presets._user_files() != before
+
+
+@needs_bambu
+def test_project_with_a_preset_made_from_create_filament(studio_user):
+    """A project whose filament inherits a Create Filament preset (in base/) opens, takes its values and slices."""
+    import json
+    import os
+
+    from unofficial_bambu_mcp import presets, user_presets
+    from unofficial_bambu_mcp import server as s
+    r = user_presets.write_filament("Brand PLA", "Generic PLA", {}, machine="Bambu Lab A1 0.4 nozzle")
+    folder = os.path.dirname(r["file"])
+    os.mkdir(os.path.join(folder, "base"))
+    for ext in (".json", ".info"):                             # where Bambu Studio keeps it
+        src = r["file"][:-5] + ext
+        if os.path.exists(src):
+            os.replace(src, os.path.join(folder, "base", os.path.basename(src)))
+    with open(os.path.join(folder, "Brand PLA Tuned.json"), "w", encoding="utf-8") as f:
+        json.dump({"name": "Brand PLA Tuned", "from": "User", "inherits": r["name"],
+                   "filament_settings_id": ["Brand PLA Tuned"], "filament_flow_ratio": ["0.95"]}, f)
+    presets.refresh()
+    assert {r["name"], "Brand PLA Tuned"} <= {p.get("name") for p in s.list_user_presets("filament")}
+    s.new_project("base", "A1", filaments=[{"preset": "Brand PLA Tuned", "color": "#000000"}])
+    assert s.P().config()["filament_flow_ratio"] == ["0.95"]
+    s.add_shape("box", width=20, depth=20, height=3, name="a", filament=1)
+    assert s.slice_project(1)["plates"][0]["minutes"] > 0
+
+
 def test_orient_stands_a_lying_cylinder_and_keeps_a_good_one():
     import math
 

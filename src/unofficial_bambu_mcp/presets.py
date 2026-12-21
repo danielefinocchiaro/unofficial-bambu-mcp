@@ -65,7 +65,7 @@ def _index():
                 idx.setdefault((kind, name), (p, "system"))
         ud = studio.user_dir(kind)
         if ud and os.path.isdir(ud):
-            for p in glob.glob(os.path.join(ud, "*.json")):
+            for p in _user_preset_files(ud):
                 try:
                     with open(p, encoding="utf-8") as f:
                         name = json.load(f).get("name") or os.path.splitext(os.path.basename(p))[0]
@@ -73,6 +73,12 @@ def _index():
                     continue
                 idx[(kind, name)] = (p, "user")
     return idx
+
+
+def _user_preset_files(ud):
+    """A user preset folder's JSONs, base/ first: Bambu Studio keeps the filaments made with Create Filament
+    there (user/<id>/filament/base/), and presets in the folder itself inherit from them."""
+    return sorted(glob.glob(os.path.join(ud, "base", "*.json"))) + sorted(glob.glob(os.path.join(ud, "*.json")))
 
 
 _user_state = None
@@ -83,11 +89,13 @@ def _user_files():
     files = []
     for kind in KINDS:
         ud = studio.user_dir(kind)
-        try:
-            with os.scandir(ud or "") as it:
-                files += [(kind, e.name, e.stat().st_mtime_ns) for e in it if e.name.endswith(".json")]
-        except OSError:
+        if not ud:
             continue
+        for p in _user_preset_files(ud):
+            try:
+                files.append((kind, os.path.relpath(p, ud), os.stat(p).st_mtime_ns))
+            except OSError:
+                continue
     return studio.user_id(), tuple(sorted(files))
 
 
