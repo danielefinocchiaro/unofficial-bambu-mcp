@@ -13,6 +13,8 @@ Fixed
   Bambu Studio 2.9). Next to a Bambu filament its slot got empty values for them: the slicer refused the project
   ("Invalid value ... ,1") or, with that slot last, sliced it with values missing. They now come from the Generic
   filament of the same material, else from Bambu's base of every filament, else follow the printer ('nil').
+- User presets in `filament/base/` are found: Bambu Studio's Create Filament saves the new filament there, and the
+  presets saved from it in `filament/`. A project using one failed with "no filament preset named ...".
 
 Added
 - `open_project(keep_file_values=True)`: keeps those values, filament and process ones, and saving then marks them.
