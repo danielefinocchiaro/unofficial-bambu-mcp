@@ -29,6 +29,9 @@ dependencies = [
     "fonttools>=4.40",
 ]
 
+[project.optional-dependencies]
+camera = ["av>=16"]
+
 [project.urls]
 Homepage = "https://github.com/danielefinocchiaro/unofficial-bambu-mcp"
 Documentation = "https://github.com/danielefinocchiaro/unofficial-bambu-mcp/tree/main/docs"

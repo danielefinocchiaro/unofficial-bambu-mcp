@@ -186,7 +186,12 @@ flattened the way the app does. Details in [docs/how-it-works.md](docs/how-it-wo
 
 - Two-nozzle printers (H2D, H2C, X2D): filaments go to a nozzle automatically, as in Bambu Studio's default;
   choosing the nozzle of each filament by hand is not there yet.
-- The printer camera works with P1 and A1 printers (X1 and H2 stream over RTSP, not supported yet).
+- P1 and A1 snapshots work with the default install. For H2C (31B serial prefix), install
+  `unofficial-bambu-mcp[camera]` to include PyAV, enable **LAN Only Liveview** on the printer
+  and restart the MCP server. General LAN Only and Developer Mode can stay off.
+  The server needs Studio's `cert/printer.cer` under its resources directory
+  (override with `BAMBU_STUDIO_RESOURCES`). Tested on Windows with a physical H2C.
+  Other RTSP models are untested.
 - First-layer tests do not keep painted colors.
 - Bambu Studio re-slices a project when it opens it; to see a plate sliced and ready to print in the app, use
   `send_to_printer`.
@@ -195,7 +200,7 @@ flattened the way the app does. Details in [docs/how-it-works.md](docs/how-it-wo
 
 ## Roadmap
 
-- Mesh simplification and repair; the nozzle of each filament on two-nozzle printers; X1/H2 camera
+- Mesh simplification and repair; the nozzle of each filament on two-nozzle printers; additional X1/H2 camera models
 - A live bridge inside the slicer, to be proposed to OrcaSlicer and Bambu Studio
 
 ## Contributing and support
