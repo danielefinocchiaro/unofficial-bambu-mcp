@@ -666,7 +666,7 @@ status request.
 
 ## `printer_camera`
 
-A picture from the printer's camera right now (P1 and A1 series), to see the plate: how a print is going,
+A picture from the printer's camera right now (P1/A1 or H2C with LAN Only Liveview), to see how a print is going,
 whether something came off or made spaghetti, what is left on the bed. Read-only; works with the printer in
 cloud mode. With the chamber light off the picture is dark. max_size: longest side in pixels.
 

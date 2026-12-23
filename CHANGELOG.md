@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+Added
+- Optional H2C snapshots with `printer_camera` using LAN Only Liveview and the `camera` extra.
+
 Fixed
 - A filament setting changed before a slot was added (`set_filament` with a new slot, `use_ams_filaments`) now
   gets a value for the new slot, its preset's, so `set_setting(slot=3)` works and the saved file has one value
