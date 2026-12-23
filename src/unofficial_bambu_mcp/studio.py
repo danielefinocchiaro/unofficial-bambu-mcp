@@ -9,6 +9,7 @@ import glob
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 
@@ -52,6 +53,8 @@ def app_config():
     try:
         with open(os.path.join(data_dir(), "BambuStudio.conf"), encoding="utf-8") as f:
             txt = f.read()
+        # Windows builds append a checksum comment outside the JSON document.
+        txt = re.sub(r"\n# MD5 checksum [0-9a-fA-F]{32}\s*\Z", "", txt)
         return json.loads(txt[txt.find("{"):])
     except (OSError, ValueError):
         return {}
