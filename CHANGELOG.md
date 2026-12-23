@@ -3,6 +3,7 @@
 ## Unreleased
 
 Fixed
+- Read BambuStudio.conf when Windows appends a checksum line after the JSON settings.
 - A filament setting changed before a slot was added (`set_filament` with a new slot, `use_ams_filaments`) now
   gets a value for the new slot, its preset's, so `set_setting(slot=3)` works and the saved file has one value
   per filament; it loses the value of a slot that goes.
