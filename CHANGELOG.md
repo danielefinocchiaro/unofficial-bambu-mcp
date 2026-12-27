@@ -3,6 +3,8 @@
 ## Unreleased
 
 Fixed
+- Thin walls (`measure_object`): hairline slits that rounding leaves between parts that touch, e.g. a colored inlay in
+  its pocket, are no longer reported as walls of about 0.05 mm.
 - A filament setting changed before a slot was added (`set_filament` with a new slot, `use_ams_filaments`) now
   gets a value for the new slot, its preset's, so `set_setting(slot=3)` works and the saved file has one value
   per filament; it loses the value of a slot that goes.
