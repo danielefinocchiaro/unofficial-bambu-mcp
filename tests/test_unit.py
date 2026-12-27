@@ -1708,3 +1708,92 @@ def test_lan_print_asks_before_starting(tmp_path, monkeypatch):
     with pytest.raises(ToolError, match="printing"):
         s.send_to_printer(1, via="lan")
 
+
+def _stl(path, *solids):
+    vs, ts, n = [], [], 0
+    for v, t in solids:
+        vs.append(np.asarray(v))
+        ts.append(np.asarray(t) + n)
+        n += len(v)
+    return geometry.save_stl(str(path), np.concatenate(vs), np.concatenate(ts))
+
+
+@needs_bambu
+def test_check_model_leaves_the_project_alone(tmp_path, monkeypatch):
+    from unofficial_bambu_mcp import server as s
+    monkeypatch.setenv("UBMCP_DIR", str(tmp_path / "out"))
+    s.new_project("mine", "P1S")
+    s.add_shape("box")
+    s.save_project()
+    keep = {k: v for k, v in vars(s.Session).items() if not k.startswith("__")}
+    before = {**keep, **vars(s.S)}
+    summary, files = s.P().summary(), sorted(os.listdir(tmp_path / "out"))
+    good = _stl(tmp_path / "good.stl", geometry.box(40, 40, 10))
+    res, img = s.check_model(good, printer="P2S")
+    assert res["printer"] == "Bambu Lab P2S 0.4 nozzle" and res["fits"] and res["size_mm"] == [40, 40, 10]
+    assert res["problems"] == [] and res["mesh"]["manifold"] and img.data[:4] == b"\x89PNG"
+    if studio.executable():
+        assert res["slicing"]["minutes"] > 0 and res["slicing"]["grams"] > 0
+    after = {**{k: getattr(s.Session, k) for k in keep}, **vars(s.S)}
+    assert all(after[k] is before[k] or after[k] == before[k] for k in before)
+    assert s.P().summary() == summary and sorted(os.listdir(tmp_path / "out")) == files      # nothing saved either
+
+
+@needs_bambu
+def test_check_model_finds_problems(tmp_path, monkeypatch):
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    from unofficial_bambu_mcp import server as s
+    from unofficial_bambu_mcp import slicer
+    monkeypatch.setenv("UBMCP_DIR", str(tmp_path / "out"))
+    # a 0.2 mm wall on a plate
+    v, t = geometry.box(30, 0.2, 12)
+    thin = _stl(tmp_path / "thin.stl", geometry.box(40, 40, 2), (v + [0, 0, 1.9], t))
+    res = s.check_model(thin, printer="P2S", slice=False)[0]
+    assert res["thin_walls"]["thinnest_about_mm"] == pytest.approx(0.2, abs=0.05)
+    assert any("thinner than" in r for r in res["risks"]) and "risks" in res["verdict"] and res["slicing"] == "not asked"
+    # too large and too tall: said, not sliced
+    monkeypatch.setattr(slicer, "slice_3mf", lambda *a, **k: pytest.fail("sliced a model that does not fit"))
+    for dims in ((400, 50, 10), (20, 20, 400)):
+        res = s.check_model(_stl(tmp_path / "big.stl", geometry.box(*dims)), printer="P2S")[0]
+        assert not res["fits"] and "does not fit" in res["problems"][0] and res["slicing"].startswith("skipped")
+        assert res["verdict"] == "fix the problems first"
+    # a box without its first faces is not closed
+    v, t = geometry.box(20, 20, 20)
+    res = s.check_model(_stl(tmp_path / "open.stl", (v, t[2:])), printer="P2S", slice=False)[0]
+    assert not res["mesh"]["manifold"] and "not a closed solid" in res["problems"][0]
+    # the slicer's refusal is a finding
+
+    def refuse(*a, **k):
+        raise slicer.SliceError("nope")
+    monkeypatch.setattr(slicer, "slice_3mf", refuse)
+    monkeypatch.setattr(studio, "executable", lambda: "/x/BambuStudio")
+    good = _stl(tmp_path / "good.stl", geometry.box(20, 20, 20))
+    assert "nope" in s.check_model(good, printer="P2S")[0]["problems"][0]
+    monkeypatch.setattr(studio, "executable", lambda: None)
+    res = s.check_model(good, printer="P2S")[0]
+    assert "not found" in res["slicing"] and not res["problems"] and res["thin_walls"]
+    empty = tmp_path / "empty.stl"
+    empty.write_bytes(b"\0" * 84)
+    with pytest.raises(ToolError):
+        s.check_model(str(empty))
+
+
+def test_check_model_without_bambu_studio(tmp_path, monkeypatch):
+    from unofficial_bambu_mcp import server as s
+    monkeypatch.setattr(studio, "profile_roots", lambda: [])
+    out = s.check_model(_stl(tmp_path / "good.stl", geometry.box(20, 20, 20)))
+    assert len(out) == 1 and out[0]["mesh"]["manifold"] and "none thinner" in out[0]["thin_walls"]
+    assert "profiles" in out[0]["notes"][0] and out[0]["problems"] == []
+
+
+@needs_bambu
+def test_check_model_answers_without_a_picture(tmp_path, monkeypatch):
+    """A preview that cannot be drawn must not lose the results of the checks."""
+    from unofficial_bambu_mcp import server as s
+
+    def broken(*a, **k):
+        raise IndexError("boolean index did not match")
+    monkeypatch.setattr(preview, "render_plate", broken)
+    out = s.check_model(_stl(tmp_path / "good.stl", geometry.box(20, 20, 20)), slice=False)
+    assert len(out) == 1 and out[0]["fits"] and any("no picture" in n for n in out[0]["notes"])

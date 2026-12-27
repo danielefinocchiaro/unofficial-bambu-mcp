@@ -1055,7 +1055,11 @@ def measure_object(object: str, z: float = -1, part: str = "", min_wall: float =
     where and at which heights. z >= 0: also the cross-section at that height above the bed, every island with
     its length, width and thickest point and its holes (how long and thick a bar is, how wide a hole is)."""
     pr = P()
-    _, o = pr.find(object)
+    return _measure(pr, pr.find(object)[1], z, part, min_wall or _line_width(pr))
+
+
+def _measure(pr, o, z, part, w):
+    """What measure_object answers; w = walls thinner than this are listed."""
     good, bad, off = _solids(pr, o, part)
     parts = [p for _, _, p in good] + [p for p in o.parts if p.name in bad]
     allv = np.concatenate([p.verts for p in parts]) + off
@@ -1090,10 +1094,9 @@ def measure_object(object: str, z: float = -1, part: str = "", min_wall: float =
     elif len(pieces) > measure.MAX_PIECES:
         res["pieces"] = len(pieces)
         res["note"] = f"more than {measure.MAX_PIECES} separate pieces: gaps between them not measured"
-    w = min_wall or _line_width(pr)
     thinnest, spots = measure.scan_thin(ms, float(lo[2]), float(hi[2]), w, 0.0, 0.0)
     res["thin_walls"] = ({"thinner_than_mm": round(w, 2), "thinnest_about_mm": thinnest, "where": spots[:10]}
-                         if spots else f"none thinner than {w:.2f} mm (the line width)")
+                         if spots else f"none thinner than {w:.2f} mm")
     if z >= 0:
         if not lo[2] <= z <= hi[2]:
             raise ValueError(f"z must be between {lo[2]:.2f} and {hi[2]:.2f} mm")
@@ -1360,18 +1363,9 @@ def slice_project(plate: int = 0) -> dict:
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)
-    costs = pr.config().get("filament_cost") or []
-    priced = False
     for st in stats:
         st["plate"] = numbers[st["plate"] - 1]
-        per = {}
-        for slot, g in st.get("grams_per_filament", {}).items():
-            try:
-                per[slot] = round(g * float(costs[slot - 1]) / 1000, 2)
-            except (IndexError, TypeError, ValueError):
-                continue
-        if any(per.values()):
-            st["cost"], st["cost_per_filament"], priced = round(sum(per.values()), 2), per, True
+    priced = _add_costs(pr, stats)
     S.sliced = out
     S.sliced_plates = {n: k + 1 for k, n in enumerate(numbers)}
     res = {"sliced_file": out, "plates": stats}
@@ -1384,6 +1378,121 @@ def slice_project(plate: int = 0) -> dict:
     if plate:
         res["note"] = f"the sliced file holds plate {plate} only (Bambu Studio exports just the sliced plate)"
     return res
+
+
+def _add_costs(pr, stats):
+    """Put the cost of the filament in the slicing stats, from the presets' price per kg. True if there is one."""
+    costs = pr.config().get("filament_cost") or []
+    priced = False
+    for st in stats:
+        per = {}
+        for slot, g in st.get("grams_per_filament", {}).items():
+            try:
+                per[slot] = round(g * float(costs[slot - 1]) / 1000, 2)
+            except (IndexError, TypeError, ValueError):
+                continue
+        if any(per.values()):
+            st["cost"], st["cost_per_filament"], priced = round(sum(per.values()), 2), per, True
+    return priced
+
+
+DEFAULT_LINE_WIDTH = 0.42        # Bambu Studio's for a 0.4 mm nozzle, when there is no preset to read it from
+
+
+@tool()
+def check_model(path: str, printer: str = "P1S", filament: str = "", process: str = "", min_wall: float = 0,
+                slice: bool = True) -> list:
+    """Check a model file (.stl, .obj, or a .3mf with one part) in one step, without touching the open project: is the
+    mesh a closed solid, does it fit the printer, walls thinner than min_wall mm (0 = the line width), risks as in
+    check_print_risks, and, with slice, print time, grams, cost and the slicer's warnings. A picture of it comes
+    along. Made for improving a generated model in rounds: change it, check it again, and import_model it when the
+    verdict is good. filament and process: preset names, else the printer's defaults. problems must be fixed, risks
+    are worth a look. Nothing is saved."""
+    import tempfile
+    path = os.path.abspath(os.path.expanduser(path))
+    verts, tris = _load_mesh(path)
+    if not len(tris) or not np.isfinite(verts).all():
+        raise ValueError(f"{os.path.basename(path)} has no usable triangles: it is empty or damaged")
+    name = os.path.splitext(os.path.basename(path))[0]
+    o = Obj(name, [Part(name, verts, tris, 1)])
+    mesh = geometry.check(verts, tris)
+    problems, risks, notes = [], [], []
+    res = {"file": path, "size_mm": mesh["size_mm"], "mesh": mesh}
+    if mesh.get("manifold") is False:
+        problems.append(f"the mesh is not a closed solid ({mesh.get('status')}): holes, or faces that cross. Bambu Studio "
+                        "may repair it, but the result can differ from the model")
+    elif mesh.get("pieces", 1) > 1:
+        notes.append(f"{mesh['pieces']} separate pieces: fine for print-in-place, otherwise some are not joined")
+    if max(mesh["size_mm"]) < 3:
+        risks.append(f"only {max(mesh['size_mm']):.2f} mm across: was it modeled in inches, cm or meters?")
+
+    pr = None
+    if studio.profile_roots():
+        pr = Project(name, printer, process or None,
+                     [(filament, "#FFFFFF")] if filament else None)
+        _use_preferred_bed(pr)
+        pl = pr.plate(1)
+        w, d, h = (float(v) for v in o.size())
+        bw, bd = pr.info["bed"]
+        spot = pr.find_spot(pl, w, d)
+        o.at = spot or (bw / 2, bd / 2)
+        pl.objects.append(o)
+        pr.objects()
+        fits = spot is not None and h <= pr.info["max_height"]
+        res.update(printer=pr.machine, process=pr.process, filament=pr.filaments[0][0], fits=fits)
+        if not fits:
+            problems.append(f"{w:.0f}×{d:.0f}×{h:.0f} mm does not fit the {pr.machine} ({bw:g}×{bd:g}×"
+                            f"{pr.info['max_height']:g} mm) as it lies: scale it, turn it (orient_object) or cut it (cut_object)")
+        for r in _print_risks(pr)[0]["risks"]:
+            if isinstance(r, dict):
+                risks.append(f"{r['risk']}. {r['advice']}")
+    else:
+        fits = False
+        notes.append("Bambu Studio's printer profiles were not found: size against the printer, risks and slicing were "
+                     "not checked")
+
+    wall = min_wall or (_line_width(pr) if pr else DEFAULT_LINE_WIDTH)
+    m = _measure(pr, o, -1, "", wall)
+    for k in ("on_bed_mm2", "smallest_gaps", "thin_walls"):
+        if k in m:
+            res[k] = m[k]
+    if isinstance(m.get("thin_walls"), dict):
+        t = m["thin_walls"]
+        risks.append(f"walls about {t['thinnest_about_mm']} mm thick, thinner than {t['thinner_than_mm']} mm: they can be "
+                     "left out or break (places in thin_walls)")
+
+    if not slice:
+        res["slicing"] = "not asked"
+    elif not fits:
+        res["slicing"] = "skipped: " + ("the model does not fit" if pr else "no printer profiles")
+    elif not studio.executable():
+        res["slicing"] = "skipped: Bambu Studio not found"
+        notes.append("not sliced: Bambu Studio was not found (BAMBU_STUDIO_EXE)")
+    else:
+        with tempfile.TemporaryDirectory(prefix="ubmcp_check_") as work:
+            src = os.path.join(work, "check.3mf")
+            threemf.write(pr, src)
+            try:
+                stats = slicer.slice_3mf(src, os.path.join(work, "sliced.3mf"))
+            except slicer.SliceError as e:
+                res["slicing"] = "failed"
+                problems.append(f"Bambu Studio could not slice it: {e}")
+            else:
+                _add_costs(pr, stats)
+                res["slicing"] = {k: stats[0][k] for k in ("minutes", "grams", "cost", "layers", "warnings") if k in stats[0]}
+                risks += [f"slicer: {x}" for x in stats[0].get("warnings", [])]
+    picture = None
+    if pr:
+        try:
+            picture = Image(data=preview.render_plate(pr, 0, "iso", zoom=True), format="png")
+        except Exception as e:                       # the results of the checks are worth more than the picture
+            notes.append(f"no picture: it could not be drawn ({e})")
+    res.update(problems=problems, risks=risks)
+    if notes:
+        res["notes"] = notes
+    res["verdict"] = ("fix the problems first" if problems else "printable, but look at the risks" if risks else
+                      "no problems found" + ("" if isinstance(res["slicing"], dict) else " (not sliced)"))
+    return [res, picture] if picture else [res]
 
 
 @tool()
@@ -1431,7 +1540,11 @@ def check_print_risks(plate: int = 0) -> list:
     footing without a brim (e.g. pins lying on their side), filaments whose temperature for this build plate is 0
     (not meant for it), and plates where tall parts share a long print with many others (a part that fails late can
     knock the others: print them apart)."""
-    pr = P()
+    return _print_risks(P(), plate)
+
+
+def _print_risks(pr, plate=0):
+    """What check_print_risks answers."""
     cfg = pr.config()
     bed = cfg.get("curr_bed_type") or "Textured PEI Plate"
     fam = PLATE_TEMP.get(bed)
