@@ -1,6 +1,6 @@
 # Tools
 
-90 tools, generated from the server code by `scripts/gen_tools_doc.py`.
+91 tools, generated from the server code by `scripts/gen_tools_doc.py`.
 
 ## `bambu_status`
 
@@ -524,6 +524,24 @@ cost (from the presets' price per kg), filament changes, layers and warnings. Th
 | Parameter | Type | Default |
 |---|---|---|
 | `plate` | integer | `0` |
+
+## `check_model`
+
+Check a model file (.stl, .obj, or a .3mf with one part) in one step, without touching the open project: is the
+mesh a closed solid, does it fit the printer, walls thinner than min_wall mm (0 = the line width), risks as in
+check_print_risks, and, with slice, print time, grams, cost and the slicer's warnings. A picture of it comes
+along. Made for improving a generated model in rounds: change it, check it again, and import_model it when the
+verdict is good. filament and process: preset names, else the printer's defaults. problems must be fixed, risks
+are worth a look. Nothing is saved.
+
+| Parameter | Type | Default |
+|---|---|---|
+| `path` | string | required |
+| `printer` | string | `'P1S'` |
+| `filament` | string | `''` |
+| `process` | string | `''` |
+| `min_wall` | number | `0` |
+| `slice` | boolean | `True` |
 
 ## `preview_plate`
 
