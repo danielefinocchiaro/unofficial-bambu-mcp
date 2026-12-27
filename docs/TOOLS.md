@@ -459,6 +459,7 @@ layer_height, wall_loops, sparse_infill_density, top_shell_layers, enable_suppor
 initial_layer_speed, ironing_type, textured_plate_temp(_initial_layer) for Textured PEI,
 hot_plate_temp(_initial_layer) for the smooth/High Temp plate, nozzle_temperature(_initial_layer),
 close_fan_the_first_x_layers, print_sequence ('by object'), curr_bed_type ('Textured PEI Plate').
+A value Bambu Studio cannot use is refused, and the answer says what the setting takes.
 
 | Parameter | Type | Default |
 |---|---|---|

@@ -13,6 +13,9 @@ Fixed
   Bambu Studio 2.9). Next to a Bambu filament its slot got empty values for them: the slicer refused the project
   ("Invalid value ... ,1") or, with that slot last, sliced it with values missing. They now come from the Generic
   filament of the same material, else from Bambu's base of every filament, else follow the printer ('nil').
+- Setting values are checked against Bambu Studio's own definitions (type, range, choices) in `set_setting`,
+  `set_object_setting`, `add_modifier`, `set_height_range` and `edit_preset`: `wall_loops` = "banana" was accepted.
+  on/off, true/false and yes/no become 1/0. The first four also say so when a setting does not exist.
 
 Added
 - `open_project(keep_file_values=True)`: keeps those values, filament and process ones, and saving then marks them.

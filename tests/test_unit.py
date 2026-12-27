@@ -1708,3 +1708,80 @@ def test_lan_print_asks_before_starting(tmp_path, monkeypatch):
     with pytest.raises(ToolError, match="printing"):
         s.send_to_printer(1, via="lan")
 
+
+
+# ---------------------------------------------------------------- setting values
+@pytest.mark.parametrize("key, given, kept", [
+    ("wall_loops", "4", "4"), ("wall_loops", 4, "4"), ("wall_loops", "4.0", "4"), ("enable_support", "true", "1"),
+    ("enable_support", False, "0"), ("enable_support", "on", "1"), ("sparse_infill_density", "15%", "15%"),
+    ("sparse_infill_density", "15", "15"), ("support_type", "Tree(auto)", "tree(auto)"), ("layer_height", "0.16", "0.16"),
+    ("outer_wall_line_width", "0.42", "0.42"), ("curr_bed_type", "textured pei plate", "Textured PEI Plate"),
+    ("curr_bed_type", "3D Effect Plate", "3D Effect Plate"),
+    ("filament_retraction_length", "nil", "nil"), ("machine_start_gcode", ";hello\n", ";hello\n")])
+def test_setting_values_kept(key, given, kept):
+    from unofficial_bambu_mcp import setting_rules
+    assert setting_rules.check(key, given) == kept
+
+
+@pytest.mark.parametrize("key, given, says", [
+    ("wall_loops", "banana", "whole number from 0 to 1000"), ("wall_loops", "-5", "from 0"), ("wall_loops", "2.5", "whole"),
+    ("wall_loops", "", "whole number"), ("wall_loops", "nan", "whole number"), ("wall_loops", "nil", "whole number"),
+    ("layer_height", "20%", "a number"), ("sparse_infill_density", "500%", "from 0 to 100"),
+    ("enable_support", "maybe", "on or off"), ("support_type", "trees", "tree\\(auto\\)"),
+    ("nozzle_temperature", "9999", "from 0 to 1500")])
+def test_setting_values_refused(key, given, says):
+    from unofficial_bambu_mcp import setting_rules
+    with pytest.raises(ValueError, match=says):
+        setting_rules.check(key, given)
+
+
+def test_setting_values_without_a_rule_or_already_there():
+    from unofficial_bambu_mcp import setting_rules
+    assert setting_rules.check("a_newer_setting", "7", "5") == "7"
+    with pytest.raises(ValueError, match="is a number"):
+        setting_rules.check("a_newer_setting", "banana", ["5"])
+    assert setting_rules.check("support_type", "from a newer version", "from a newer version") == "from a newer version"
+
+
+@needs_bambu
+def test_every_tool_refuses_a_bad_setting_and_changes_nothing(tmp_path, monkeypatch):
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    from unofficial_bambu_mcp import server as s
+    monkeypatch.setenv("UBMCP_DIR", str(tmp_path))
+    s.new_project("bad", "A1")
+    s.add_shape("box", width=20, depth=20, height=20, name="cube")
+    _, o = s.P().find("cube")
+    calls = {"set_setting": lambda k, v: s.set_setting(k, v),
+             "set_object_setting": lambda k, v: s.set_object_setting("cube", k, v),
+             "add_modifier": lambda k, v: s.add_modifier("cube", {k: v}, z_from=15),
+             "set_height_range": lambda k, v: s.set_height_range("cube", 0, 5, {k: v})}
+    for call in calls.values():
+        for key, value in (("wall_loops", "banana"), ("sparse_infill_density", "500%"), ("wall_lops", "3")):
+            with pytest.raises(ToolError, match=key):
+                call(key, value)
+    assert not s.P().overrides.get("wall_loops") and not o.settings and len(o.parts) == 1 and not o.height_ranges
+    for call in calls.values():
+        call("wall_loops", 3)
+    assert s.P().overrides["wall_loops"] == "3" and o.settings == {"wall_loops": "3"}
+    assert s.set_setting("enable_support", "true")["value"] == "1"
+    with pytest.raises(ToolError, match="0 to 1500"):
+        s.set_setting("nozzle_temperature", "hot", slot=1)
+
+
+@needs_bambu
+def test_setting_rules_accept_bambu_studios_own_presets():
+    from unofficial_bambu_mcp import presets, setting_rules
+    own = {("filament_retraction_distances_when_cut", "0"), ("overhang_threshold_participating_cooling", "95%"),
+           ("textured_plate_temp_initial_layer", "V")}          # Bambu's own files break its own ranges here
+    refused = set()
+    for kind, name in presets.names():
+        if presets.source(kind, name) != "system":
+            continue
+        for k, v in presets.raw(kind, name).items():
+            for x in v if isinstance(v, list) else [v]:
+                try:
+                    setting_rules.check(k, x)
+                except ValueError:
+                    refused.add((k, x))
+    assert {r for r in refused if r[0] != "nozzle_diameter"} <= own       # printer models list theirs as '0.4;0.2'
