@@ -32,6 +32,7 @@ from . import (
     printer,
     relief,
     sdcard,
+    setting_rules,
     slicer,
     studio,
     svg,
@@ -1000,18 +1001,27 @@ def set_object_filament(object: str, filament: int, part: str = "") -> dict:
     return {"name": o.name, "parts": [{"name": p.name, "filament": p.filament} for p in o.parts]}
 
 
+def _process_value(pr, key, v, where):
+    """The checked value of a setting that an object, a modifier or a height band can have of its own."""
+    kind = pr.key_kind(key)
+    if kind is None:
+        cfg = pr.config()
+        raise ValueError(f"unknown setting '{key}'. Similar: {[k for k in cfg if key.lower() in k.lower()][:15]}")
+    if kind != "process":
+        raise ValueError(f"'{key}' is a {kind} setting: {where}")
+    return setting_rules.check(key, v, pr.config().get(key))
+
+
 @tool()
 def set_object_setting(object: str, key: str, value: str) -> dict:
     """Per-object print setting (e.g. sparse_infill_density '40%', wall_loops '4', layer_height '0.12').
     An empty value removes the override."""
     pr = P(True)
     _, o = pr.find(object)
-    if pr.key_kind(key) not in ("process", None):
-        raise ValueError(f"'{key}' is a {pr.key_kind(key)} setting: use set_setting")
     if value == "":
         o.settings.pop(key, None)
     else:
-        o.settings[key] = value
+        o.settings[key] = _process_value(pr, key, value, "use set_setting")
     return {"name": o.name, "settings": o.settings}
 
 
@@ -1193,7 +1203,8 @@ def set_setting(key: str, value: str, slot: int = 0) -> dict:
     layer_height, wall_loops, sparse_infill_density, top_shell_layers, enable_support, brim_type,
     initial_layer_speed, ironing_type, textured_plate_temp(_initial_layer) for Textured PEI,
     hot_plate_temp(_initial_layer) for the smooth/High Temp plate, nozzle_temperature(_initial_layer),
-    close_fan_the_first_x_layers, print_sequence ('by object'), curr_bed_type ('Textured PEI Plate')."""
+    close_fan_the_first_x_layers, print_sequence ('by object'), curr_bed_type ('Textured PEI Plate').
+    A value Bambu Studio cannot use is refused, and the answer says what the setting takes."""
     pr = P(True)
     cfg = pr.config()
     if key not in cfg:
@@ -1201,6 +1212,7 @@ def set_setting(key: str, value: str, slot: int = 0) -> dict:
         raise ValueError(f"unknown setting '{key}'. Similar: {close}")
     kind = pr.key_kind(key)
     cur = pr.slot_values(key, cfg) if kind == "filament" else cfg[key]
+    value = setting_rules.check(key, value, cur)
     if isinstance(cur, list):
         new = list(cur)
         if kind == "filament" and slot:
@@ -2606,9 +2618,7 @@ def add_modifier(object: str, settings: dict[str, str] | None = None, kind: str 
     settings = settings or {}
     if kind == "modifier" and not settings:
         raise ValueError("a modifier needs settings, e.g. {'sparse_infill_density': '100%'}")
-    for k in settings:
-        if pr.key_kind(k) not in ("process", None):
-            raise ValueError(f"'{k}' is a {pr.key_kind(k)} setting and cannot change inside a modifier")
+    settings = {k: _process_value(pr, k, v, "it cannot change inside a modifier") for k, v in settings.items()}
     lo, hi = o.bbox()
     c = (lo + hi) / 2
     h = hi[2] - lo[2]
@@ -2745,9 +2755,7 @@ def _range_value(pr, key, v):
         if not 0 <= f <= len(pr.filaments):
             raise ValueError(f"filament must be a slot 1..{len(pr.filaments)} (0 = the object's)")
         return str(f)
-    if pr.key_kind(key) not in ("process", None):
-        raise ValueError(f"'{key}' is a {pr.key_kind(key)} setting: it cannot change by height")
-    return str(v)
+    return _process_value(pr, key, v, "it cannot change by height")
 
 
 @tool()

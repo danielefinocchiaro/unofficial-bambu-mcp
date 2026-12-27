@@ -15,7 +15,7 @@ import re
 import shutil
 import time
 
-from . import presets, studio
+from . import presets, setting_rules, studio
 from .presets import META, PresetError
 
 BACKUPS = os.path.expanduser(os.environ.get("UBMCP_PRESET_BACKUPS", "~/.config/unofficial-bambu-mcp/preset-backups"))
@@ -79,6 +79,10 @@ def value(key, v, ref):
                 raise PresetError(f"{key} is a number (now {sample}), not {x!r}")
             fixed.append(s)
         vals = fixed
+    try:
+        vals = [setting_rules.check(key, x, cur) for x in vals]
+    except ValueError as e:
+        raise PresetError(str(e)) from e
     return shaped(key, vals if isinstance(v, list) else vals[0], ref)
 
 
