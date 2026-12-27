@@ -92,12 +92,19 @@ def thin_spots(polys, w):
     return out
 
 
+def _joined(polys, d=0.01):
+    """The islands with the hairline slits closed that rounding leaves between parts that touch (a colored inlay in
+    its pocket): along them an opening finds slivers that are not walls."""
+    shape = shapely.union_all(polys).buffer(d, join_style="mitre").buffer(-d, join_style="mitre")
+    return [g for g in getattr(shape, "geoms", [shape]) if isinstance(g, Polygon) and not g.is_empty]
+
+
 def scan_thin(manifolds, z0, z1, w, dx, dy):
     """Walls thinner than w over the height: (thinnest found or None, [spots]) with spots merged per place."""
     zs = np.linspace(z0 + 0.1, z1 - 0.1, max(2, min(SCAN_STEPS, int((z1 - z0) / 0.2))))
     spots = []
     for z in zs:
-        for t, x, y, a in thin_spots(section(manifolds, float(z)), w):
+        for t, x, y, a in thin_spots(_joined(section(manifolds, float(z))), w):
             spots.append((t, x + dx, y + dy, float(z) - z0, a))
     merged = []
     for t, x, y, z, _a in sorted(spots, key=lambda s: s[0]):

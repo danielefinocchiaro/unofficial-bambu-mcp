@@ -1708,3 +1708,20 @@ def test_lan_print_asks_before_starting(tmp_path, monkeypatch):
     with pytest.raises(ToolError, match="printing"):
         s.send_to_printer(1, via="lan")
 
+
+
+def test_touching_parts_leave_no_slivers_in_the_thin_wall_scan():
+    """A pocket and an inlay rounded differently: slits of a few µm along the edge, open and closed in turn."""
+    from unofficial_bambu_mcp import measure
+    m3 = geometry.m3
+    a = np.linspace(0, 2 * np.pi, 361)[:-1]
+    ring = np.c_[np.cos(a), np.sin(a)] * 8
+    inner = m3.CrossSection([ring * (1 - 0.001 * ((np.arange(360) // 3) % 2))[:, None]]).extrude(0.44)
+    outer = m3.Manifold.cylinder(3.56, 12, 12, 90) - m3.CrossSection([ring]).extrude(0.44)
+    assert measure.scan_thin([outer, inner], 0, 3.56, 0.42, 0, 0) == (None, [])
+    # a wall that is really too thin is still found, alone and next to a slit
+    v, t = geometry.box(20, 0.2, 5)
+    wall = geometry.to_manifold(v + [0, 20, 0], t)
+    for solids in ([wall], [outer, inner, wall]):
+        thin, spots = measure.scan_thin(solids, 0, 5, 0.42, 0, 0)
+        assert thin == pytest.approx(0.2, abs=0.02) and len(spots) == 1
